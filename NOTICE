@@ -1,0 +1,9 @@
+MQTT Mirror
+Copyright 2026 The MQTT Mirror Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Inspired by koying/mqtt_discoverystream_ha (Chris Browet and contributors); no code from it is included.
+
+Option names base_topic/publish_attributes/publish_timestamps and the include/exclude filter follow Home
+Assistant's mqtt_statestream integration (Apache-2.0).

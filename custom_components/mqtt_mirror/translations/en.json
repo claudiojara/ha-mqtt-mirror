@@ -1,0 +1,12 @@
+{
+  "services": {
+    "unpublish_all": {
+      "name": "Unpublish all",
+      "description": "Clears every retained MQTT message this integration published (discovery, state, availability) so the other Home Assistant removes the mirrored entities. Publishing stays paused until Home Assistant restarts or republish_all is called."
+    },
+    "republish_all": {
+      "name": "Republish all",
+      "description": "Publishes discovery and state for every included entity again and resumes publishing."
+    }
+  }
+}

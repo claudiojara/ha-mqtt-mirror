@@ -1,0 +1,12 @@
+{
+  "services": {
+    "unpublish_all": {
+      "name": "Despublicar todo",
+      "description": "Borra todos los mensajes MQTT retenidos que publicó esta integración (discovery, estado, disponibilidad), para que el otro Home Assistant elimine las entidades reflejadas. La publicación queda en pausa hasta reiniciar Home Assistant o llamar a republish_all."
+    },
+    "republish_all": {
+      "name": "Volver a publicar todo",
+      "description": "Publica otra vez el discovery y el estado de todas las entidades incluidas y reanuda la publicación."
+    }
+  }
+}
