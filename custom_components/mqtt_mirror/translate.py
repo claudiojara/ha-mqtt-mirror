@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import re
 from typing import Any
 
 from homeassistant.components.cover import CoverEntityFeature
@@ -95,12 +96,30 @@ def entity_topic(cfg: MirrorConfig, entity_id: str, leaf: str) -> str:
     return f"{cfg.base_topic}/{domain}/{object_id}/{leaf}"
 
 
+def discovery_node_id(cfg: MirrorConfig) -> str:
+    """The node id level of every discovery topic: unique_id_prefix with the characters MQTT discovery rejects
+    replaced by "_"."""
+    return re.sub(r"[^A-Za-z0-9_-]", "_", cfg.unique_id_prefix)
+
+
 def discovery_topic(cfg: MirrorConfig, entity_id: str) -> str | None:
     """Where the discovery config of an entity goes, or None when its domain is not mirrored.
 
-    Domains that map onto another component keep their own name as a node id, so input_boolean.x becomes
-    switch/input_boolean/x/config and can never collide with switch.x.
+    <discovery_prefix>/<component>/<node_id>/<object>/config. The node id (the home's unique_id_prefix) keeps two
+    homes, or another integration, from ever sharing a topic. Domains that map onto another component prefix the
+    object with their own name, so input_boolean.x becomes switch/<node_id>/input_boolean_x/config and can never
+    collide with switch.x.
     """
+    domain, object_id = split_entity_id(entity_id)
+    component = DISCOVERY_COMPONENT.get(domain)
+    if component is None:
+        return None
+    obj = object_id if component == domain else f"{domain}_{object_id}"
+    return f"{cfg.discovery_prefix}/{component}/{discovery_node_id(cfg)}/{obj}/config"
+
+
+def legacy_discovery_topic(cfg: MirrorConfig, entity_id: str) -> str | None:
+    """The discovery topic 1.0.x used: <discovery_prefix>/<component>/[<domain>/]<object_id>/config."""
     domain, object_id = split_entity_id(entity_id)
     component = DISCOVERY_COMPONENT.get(domain)
     if component is None:

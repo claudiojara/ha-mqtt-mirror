@@ -83,6 +83,16 @@ class Bridge:
     def published(self, since: int = 0) -> list[tuple[str, str, int, bool]]:
         return [tuple(c.args[:4]) for c in self.mqtt_mock.async_publish.call_args_list[since:]]
 
+    def local_retained(self) -> dict[str, str]:
+        """What the publishing side's own broker keeps: the last retained payload per topic, as published."""
+        kept: dict[str, str] = {}
+        for topic, payload, _qos, retain in self.published():
+            if retain and payload == "":
+                kept.pop(topic, None)
+            elif retain:
+                kept[topic] = payload
+        return kept
+
     @staticmethod
     def remap(topic: str) -> str | None:
         if topic.startswith("remote_disc/"):
@@ -170,11 +180,11 @@ async def test_f1_publishes_everything_at_startup_without_state_changes(setup):
     hass, bridge, _ = setup
     topics = {t for t, *_ in bridge.published()}
     for expected in (
-        "remote_disc/light/ceiling_1/config",
-        "remote_disc/light/floor_lamp/config",
-        "remote_disc/binary_sensor/front_door/config",
-        "remote_disc/scene/evening/config",
-        "remote_disc/cover/curtain/config",
+        "remote_disc/light/remote/ceiling_1/config",
+        "remote_disc/light/remote/floor_lamp/config",
+        "remote_disc/binary_sensor/remote/front_door/config",
+        "remote_disc/scene/remote/evening/config",
+        "remote_disc/cover/remote/curtain/config",
         "remote/light/ceiling_1/state",
         "remote/cover/curtain/position",
     ):
@@ -399,11 +409,11 @@ def discovery_config(bridge, topic: str) -> dict:
 
 async def test_command_topics_use_set_for_every_domain(setup):
     hass, bridge, _ = setup
-    light = discovery_config(bridge, "remote_disc/light/floor_lamp/config")
+    light = discovery_config(bridge, "remote_disc/light/remote/floor_lamp/config")
     assert light["cmd_t"] == "remote/light/floor_lamp/set"
     assert light["uniq_id"] == "remote_light.floor_lamp"  # unique_id_prefix defaults to base_topic
-    assert discovery_config(bridge, "remote_disc/scene/evening/config")["cmd_t"] == "remote/scene/evening/set"
-    cover = discovery_config(bridge, "remote_disc/cover/curtain/config")
+    assert discovery_config(bridge, "remote_disc/scene/remote/evening/config")["cmd_t"] == "remote/scene/evening/set"
+    cover = discovery_config(bridge, "remote_disc/cover/remote/curtain/config")
     assert cover["cmd_t"] == "remote/cover/curtain/set"
     assert cover["set_pos_t"] == "remote/cover/curtain/set_position"
 
@@ -440,7 +450,7 @@ async def test_default_prefixes_derive_from_base_topic(hass: HomeAssistant, mqtt
     )
     await hass.async_block_till_done()
     published = {c.args[0]: c.args[1] for c in mqtt_mock.async_publish.call_args_list}
-    config = json.loads(published["home/casa_discovery/switch/pump/config"])
+    config = json.loads(published["home/casa_discovery/switch/home_casa/pump/config"])
     assert config["uniq_id"] == "home_casa_switch.pump"
     assert config["cmd_t"] == "home/casa/switch/pump/set"
     assert config["avty_t"] == "home/casa/switch/pump/availability"

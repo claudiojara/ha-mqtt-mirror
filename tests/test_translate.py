@@ -2,7 +2,77 @@
 
 import pytest
 
-from custom_components.mqtt_mirror.translate import build_state_messages, command_to_service, light_state_payload
+from custom_components.mqtt_mirror.config import CONFIG_SCHEMA, MirrorConfig
+from custom_components.mqtt_mirror.translate import (
+    build_state_messages,
+    command_to_service,
+    discovery_topic,
+    legacy_discovery_topic,
+    light_state_payload,
+)
+
+
+def mirror_config(**conf) -> MirrorConfig:
+    return MirrorConfig.from_yaml(CONFIG_SCHEMA({"mqtt_mirror": conf})["mqtt_mirror"])
+
+
+@pytest.mark.parametrize(
+    ("conf", "entity_id", "topic", "legacy"),
+    [
+        (
+            {"base_topic": "jarahome"},
+            "light.comedor",
+            "jarahome_discovery/light/jarahome/comedor/config",
+            "jarahome_discovery/light/comedor/config",
+        ),
+        (
+            {"base_topic": "jarahome", "discovery_prefix": "jarahome_disc"},
+            "light.comedor",
+            "jarahome_disc/light/jarahome/comedor/config",
+            "jarahome_disc/light/comedor/config",
+        ),
+        (
+            {"base_topic": "jarahome", "discovery_prefix": "jarahome_disc"},
+            "script.goodnight",
+            "jarahome_disc/button/jarahome/script_goodnight/config",
+            "jarahome_disc/button/script/goodnight/config",
+        ),
+        (
+            {"base_topic": "jarahome", "discovery_prefix": "jarahome_disc"},
+            "input_button.goodnight",
+            "jarahome_disc/button/jarahome/input_button_goodnight/config",
+            "jarahome_disc/button/input_button/goodnight/config",
+        ),
+        (
+            {"base_topic": "jarahome", "discovery_prefix": "jarahome_disc"},
+            "input_boolean.guest",
+            "jarahome_disc/switch/jarahome/input_boolean_guest/config",
+            "jarahome_disc/switch/input_boolean/guest/config",
+        ),
+        (  # node id: unique_id_prefix (base_topic with "/" -> "_" by default), other characters -> "_"
+            {"base_topic": "home/casa"},
+            "switch.pump",
+            "home/casa_discovery/switch/home_casa/pump/config",
+            "home/casa_discovery/switch/pump/config",
+        ),
+        (
+            {"base_topic": "casa", "unique_id_prefix": "casa de Ana.v2-b"},
+            "sensor.outdoor",
+            "casa_discovery/sensor/casa_de_Ana_v2-b/outdoor/config",
+            "casa_discovery/sensor/outdoor/config",
+        ),
+    ],
+)
+def test_discovery_topics(conf, entity_id, topic, legacy):
+    cfg = mirror_config(**conf)
+    assert discovery_topic(cfg, entity_id) == topic
+    assert legacy_discovery_topic(cfg, entity_id) == legacy
+
+
+def test_no_discovery_topic_for_domains_not_mirrored():
+    cfg = mirror_config(base_topic="casa")
+    assert discovery_topic(cfg, "climate.living") is None
+    assert legacy_discovery_topic(cfg, "climate.living") is None
 
 
 @pytest.mark.parametrize(

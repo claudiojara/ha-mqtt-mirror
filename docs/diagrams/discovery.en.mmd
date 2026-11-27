@@ -2,11 +2,11 @@ flowchart TB
   subgraph A["🟦 Home A · source"]
     direction LR
     E["💡 light.living_room"] --> MM["MQTT Mirror"]
-    MM -- "beach_house_discovery/<br/>light/living_room/config" --> MQA[("Mosquitto")]
+    MM -- "beach_house_discovery/<br/>light/beach_house/living_room/config" --> MQA[("Mosquitto")]
   end
   subgraph B["🟩 Home B · receiving"]
     direction LR
-    MQB[("Mosquitto")] -- "homeassistant/<br/>light/living_room/config" --> I["MQTT integration"]
+    MQB[("Mosquitto")] -- "homeassistant/<br/>light/beach_house/living_room/config" --> I["MQTT integration"]
     I --> M["💡 light.beach_house_living_room"]
   end
   A -- "the bridge renames the prefix" --> B

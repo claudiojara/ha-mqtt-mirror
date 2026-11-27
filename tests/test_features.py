@@ -127,7 +127,7 @@ async def test_republishes_everything_when_mqtt_reconnects(other_domains):
     async_dispatcher_send(hass, MQTT_CONNECTION_STATE, True)
     await hass.async_block_till_done()
     topics = {t for t, *_ in bridge.published(before)}
-    assert "remote_disc/switch/pump/config" in topics
+    assert "remote_disc/switch/remote/pump/config" in topics
     assert "remote/sensor/outdoor/state" in topics
 
 
@@ -189,12 +189,12 @@ async def test_filters_and_sensors_without_device_class(hass: HomeAssistant, mqt
         "sensor.listed_plain": ("ok", {}),  # no device class but listed one by one: mirrored
     }
     bridge, _ = await start(hass, mqtt_mock_entry, conf, states)
-    configs = {t.split("/")[2] for t, p, *_ in bridge.published() if t.endswith("/config") and p}
+    configs = {t.split("/")[3] for t, p, *_ in bridge.published() if t.endswith("/config") and p}
     assert configs == {"pump", "garden_temperature", "listed_plain"}
 
 
 async def test_shared_broker_discovery_prefix(hass: HomeAssistant, mqtt_mock_entry):
     conf = {"base_topic": "remote", "discovery_prefix": "homeassistant", "include": {"entities": ["switch.pump"]}}
     bridge, _ = await start(hass, mqtt_mock_entry, conf, {"switch.pump": ("on", {})})
-    config = json.loads(next(p for t, p, *_ in bridge.published() if t == "homeassistant/switch/pump/config"))
+    config = json.loads(next(p for t, p, *_ in bridge.published() if t == "homeassistant/switch/remote/pump/config"))
     assert config["cmd_t"] == "remote/switch/pump/set"

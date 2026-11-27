@@ -59,6 +59,15 @@ DISCOVERY_PREFIX_SUFFIX: Final = "_discovery"
 SERVICE_UNPUBLISH_ALL: Final = "unpublish_all"
 SERVICE_REPUBLISH_ALL: Final = "republish_all"
 
+# --------------------------------------------------------------------------- one-time migrations
+#
+# Remembered in .storage/mqtt_mirror.migration as {"discovery_topics": <layout>}.
+
+MIGRATION_STORE_KEY: Final = f"{DOMAIN}.migration"
+MIGRATION_STORE_VERSION: Final = 1
+# 1: 1.0.x, <prefix>/<component>/[<domain>/]<object_id>/config. 2: 1.1, with the home's node id.
+DISCOVERY_TOPICS_LAYOUT: Final = 2
+
 # --------------------------------------------------------------------------- MQTT payloads
 
 PAYLOAD_ONLINE: Final = "online"
@@ -67,6 +76,8 @@ PAYLOAD_PRESS: Final = "PRESS"
 PAYLOAD_OPEN: Final = "OPEN"
 PAYLOAD_CLOSE: Final = "CLOSE"
 PAYLOAD_STOP: Final = "STOP"
+# Home Assistant unloads an MQTT entity discovered on this topic but keeps its registry entry (and device)
+PAYLOAD_MIGRATE_DISCOVERY: Final = '{"migrate_discovery": true}'
 
 # --------------------------------------------------------------------------- topic layout
 #

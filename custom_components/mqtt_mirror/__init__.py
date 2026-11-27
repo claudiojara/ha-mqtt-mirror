@@ -30,6 +30,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     mirror = Mirror(hass, MirrorConfig.from_yaml(config[DOMAIN]))
     hass.data[DOMAIN] = mirror
+    await mirror.async_load()
 
     await mirror.subscribe_commands()
     hass.bus.async_listen(EVENT_STATE_CHANGED, mirror.on_state_changed)

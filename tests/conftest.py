@@ -22,6 +22,16 @@ def no_configuration_yaml():
         yield
 
 
+@pytest.fixture(autouse=True)
+def no_migration_waits():
+    """The one-time discovery migration waits for the broker and the other side; the tests drive both directly."""
+    with (
+        patch("custom_components.mqtt_mirror.mirror.RETAINED_WAIT", 0),
+        patch("custom_components.mqtt_mirror.mirror.MIGRATION_PAUSE", 0),
+    ):
+        yield
+
+
 @pytest.fixture
 def expected_lingering_timers() -> bool:
     """The MQTT client schedules a periodic housekeeping timer that outlives each test."""

@@ -174,6 +174,14 @@ Go to *Settings → Devices & services → MQTT*. The mirrored devices are there
 > [!NOTE]
 > MQTT Mirror is configured in YAML only, and only on the 🟦 **source** Home Assistant.
 
+> [!IMPORTANT]
+> **Upgrading from 1.0.** Since 1.1 the discovery topics include the home's prefix
+> (`<disc>/<component>/<unique_id_prefix>/<object_id>/config`), so two homes or another integration can never
+> publish on the same topic. On its first start after the upgrade, MQTT Mirror moves the 1.0 topics by itself, once:
+> the mirrors on the other side keep their entity ids, registry entries, names, areas and devices. Upgrade while the
+> bridge is connected and the receiving Home Assistant is running. Nothing changes in the bridge config. See
+> [Upgrading from 1.0](#upgrading-from-10) for the details.
+
 ## 🔧 Configuration
 
 | Option | Default | What it does |
@@ -183,7 +191,7 @@ Go to *Settings → Devices & services → MQTT*. The mirrored devices are there
 | `include` / `exclude` | — | Which entities to mirror. Standard Home Assistant filter: `domains`, `entities`, `entity_globs`. |
 | `extra_availability` | `[]` | Topics the mirrors depend on, e.g. the bridge status. Each item: `topic`, `payload_available` (default `online`), `payload_not_available` (default `offline`). All must be available. |
 | `discovery_prefix` | `<base_topic>_discovery` | Where discovery is published. The bridge renames it to `homeassistant/`. Use `homeassistant` if both sides share one broker. |
-| `unique_id_prefix` | `base_topic` | Prefix for unique ids and device identifiers. |
+| `unique_id_prefix` | `base_topic` | Prefix for unique ids and device identifiers, and the node id level of the discovery topics (characters other than letters, digits, `_` and `-` become `_`). |
 | `publish_attributes` | `false` | Also publish each attribute on its own topic (like `mqtt_statestream`). |
 | `publish_timestamps` | `false` | Also publish `last_updated` and `last_changed`. |
 
@@ -293,7 +301,7 @@ With `base_topic: beach_house` (`<base>`) and the default discovery prefix (`<di
 
 | Topic | Direction | Retained | Content |
 |---|---|---|---|
-| `<disc>/<component>/<object_id>/config` | out | yes | Discovery config. `input_boolean`, `input_button` and `script` use `<disc>/<component>/<domain>/<object_id>/config`. |
+| `<disc>/<component>/<node_id>/<object_id>/config` | out | yes | Discovery config. `<node_id>` is `unique_id_prefix` (`beach_house`). `input_boolean`, `input_button` and `script` use `<domain>_<object_id>` as the last level: `<disc>/button/beach_house/script_goodnight/config`. |
 | `<base>/<domain>/<object_id>/state` | out | yes | State; a JSON object for lights (`state`, `brightness`, `color_mode`, `color`, `color_temp` in kelvin, `effect`). |
 | `<base>/<domain>/<object_id>/attributes` | out | yes | All attributes as JSON (not for lights, scenes and buttons). |
 | `<base>/<domain>/<object_id>/availability` | out | yes | `online` / `offline`. |
@@ -302,6 +310,44 @@ With `base_topic: beach_house` (`<base>`) and the default discovery prefix (`<di
 | `<base>/cover/<object_id>/set_position` | in | no | Target position, 0–100. |
 
 MQTT Mirror subscribes to `<base>/+/+/set` and `<base>/cover/+/set_position`.
+
+For example, `light.living_room` is discovered on `beach_house_discovery/light/beach_house/living_room/config`, which
+the bridge delivers as `homeassistant/light/beach_house/living_room/config`. Its state goes to
+`beach_house/light/living_room/state`.
+
+</details>
+
+<details>
+<summary><b>Upgrading from 1.0</b></summary>
+
+<a id="upgrading-from-10"></a>
+
+1.0 published discovery on `<disc>/<component>/<object_id>/config` (and `<disc>/<component>/<domain>/<object_id>/config`
+for `input_boolean`, `input_button` and `script`). 1.1 adds the home's node id:
+`<disc>/<component>/<node_id>/<object_id>/config`, with `<domain>_<object_id>` for those three domains. State and
+command topics, unique ids and entity ids do not change, and the bridge lines use `#`, so they need no change.
+
+On the first start of 1.1, MQTT Mirror looks for retained 1.0 discovery configs on its broker. If it finds none (a
+fresh install), it publishes nothing on the old topics. For each one it finds:
+
+- **Mirrors with a device** (most lights, sensors and covers): it sends `{"migrate_discovery": true}` to the old topic,
+  Home Assistant's own [discovery migration](https://www.home-assistant.io/integrations/mqtt/#migration-from-single-component-to-device-based-discovery).
+  The other side unloads the mirror but keeps its registry entry and device. After a short pause it publishes the new
+  config, which loads the same entity again, and then clears the old topic.
+- **Mirrors without a device** (scenes, scripts, helpers): Home Assistant only migrates entities with a device, so the
+  old topic is cleared first. The other side removes the mirror and, a few seconds later, the new config brings it back
+  from the deleted registry entry with the same registry id, entity id and user settings (name, icon, area, labels,
+  hidden or disabled).
+
+The migration is remembered in `.storage/mqtt_mirror.migration` and never runs again. During those few seconds the
+mirrors on the other side disappear and come back, as when the source restarts.
+
+- Keep the bridge connected during the first start of 1.1. If a mirror is missing afterwards, or the receiving
+  Home Assistant logs that a unique ID is already used, an old config is still retained on the receiving broker:
+  publish an empty retained message to its old topic there (`homeassistant/<component>/<object_id>/config`) and
+  restart the receiving Home Assistant. The mirror comes back with its entity id and settings.
+- To go back to 1.0, first run `mqtt_mirror.unpublish_all` on 1.1, then downgrade, and delete
+  `.storage/mqtt_mirror.migration` so a later upgrade migrates again.
 
 </details>
 

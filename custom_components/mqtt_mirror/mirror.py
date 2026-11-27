@@ -2,19 +2,26 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
 
 from homeassistant.components import mqtt
-from homeassistant.core import Event, EventStateChangedData, HomeAssistant, State
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.storage import Store
 
 from .config import MirrorConfig
 from .const import (
+    DISCOVERY_TOPICS_LAYOUT,
     LEAF_AVAILABILITY,
     LEAF_LAST_CHANGED,
     LEAF_LAST_UPDATED,
     LEAF_SET,
     LEAF_SET_POSITION,
+    MIGRATION_STORE_KEY,
+    MIGRATION_STORE_VERSION,
+    PAYLOAD_MIGRATE_DISCOVERY,
     PAYLOAD_OFFLINE,
 )
 from .translate import (
@@ -25,11 +32,17 @@ from .translate import (
     discovery_topic,
     dumps,
     entity_topic,
+    legacy_discovery_topic,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
 QOS = 1
+# Seconds to wait for the broker to replay the retained 1.0.x discovery configs after subscribing to them.
+RETAINED_WAIT = 3.0
+# Seconds between telling the other side to drop the 1.0.x discovery and publishing the new one, so it has unloaded
+# the old entity (and freed its unique_id) before the new config arrives.
+MIGRATION_PAUSE = 3.0
 
 
 class Mirror:
@@ -42,6 +55,14 @@ class Mirror:
         self.paused = False
         self._discovery: dict[str, str] = {}  # entity_id -> discovery JSON last published
         self._retained: dict[str, set[str]] = {}  # entity_id -> retained topics published for it
+        self._store: Store[dict[str, int]] = Store(hass, MIGRATION_STORE_VERSION, MIGRATION_STORE_KEY)
+        self._migration_pending = False  # the 1.0.x discovery topics have not been moved yet
+        self._migrating = False  # discovery is held back while the other side unloads the old entities
+        self._publish_all_lock = asyncio.Lock()
+
+    async def async_load(self) -> None:
+        data = await self._store.async_load() or {}
+        self._migration_pending = data.get("discovery_topics", 1) < DISCOVERY_TOPICS_LAYOUT
 
     def included(self, entity_id: str) -> bool:
         return self.cfg.entity_filter(entity_id)
@@ -74,7 +95,7 @@ class Mirror:
     async def publish(self, state: State) -> None:
         """Publish discovery (only when it changed), state and availability of one entity."""
         entity_id = state.entity_id
-        if self.paused or not self.included(entity_id):
+        if self.paused or self._migrating or not self.included(entity_id):
             return
         attributes = dict(state.attributes)
         config = build_discovery(entity_id, attributes, self.cfg, self._registry_meta(entity_id))
@@ -99,11 +120,98 @@ class Mirror:
 
     async def publish_all(self) -> None:
         """Publish every included entity now (startup, MQTT reconnect, republish_all)."""
-        self._discovery.clear()
-        states = [s for s in self.hass.states.async_all() if self.included(s.entity_id)]
-        for state in states:
-            await self.publish(state)
-        _LOGGER.info("Published %d entities under %s/", len(states), self.cfg.base_topic)
+        async with self._publish_all_lock:
+            migrated: list[str] = []
+            if self._migration_pending:
+                if not mqtt.is_connected(self.hass):
+                    _LOGGER.debug("MQTT is not connected: publishing (and migrating) when it connects")
+                    return
+                migrated = await self._start_discovery_migration()
+            self._discovery.clear()
+            states = [s for s in self.hass.states.async_all() if self.included(s.entity_id)]
+            for state in states:
+                await self.publish(state)
+            _LOGGER.info("Published %d entities under %s/", len(states), self.cfg.base_topic)
+            if self._migration_pending:
+                await self._finish_discovery_migration(migrated)
+
+    # ------------------------------------------------------------------ migration from 1.0.x discovery topics
+
+    async def _pause(self, seconds: float) -> None:
+        await asyncio.sleep(seconds)
+
+    async def _retained_configs(self, topics: set[str]) -> dict[str, str]:
+        """The retained payloads the broker holds on these topics."""
+        found: dict[str, str] = {}
+
+        @callback
+        def on_message(msg: mqtt.ReceiveMessage) -> None:
+            if msg.retain and msg.payload and msg.topic in topics:
+                found[msg.topic] = str(msg.payload)
+
+        unsubscribes = [await mqtt.async_subscribe(self.hass, topic, on_message, QOS) for topic in sorted(topics)]
+        try:
+            await self._pause(RETAINED_WAIT)
+        finally:
+            for unsubscribe in unsubscribes:
+                unsubscribe()
+        return found
+
+    async def _start_discovery_migration(self) -> list[str]:
+        """First half of the one-time move from the 1.0.x discovery topics; returns the old topics to clear later.
+
+        Only topics that still hold a retained 1.0.x config are touched, so a fresh install publishes nothing here.
+        Home Assistant can migrate an MQTT entity to a new discovery topic only when it has a unique_id and a device:
+        those get {"migrate_discovery": true} (the entity is unloaded but keeps its registry entry and device) and
+        their old topic is cleared once the new config is out. Entities without a device are removed by clearing
+        their old topic now; the new config re-creates them from the deleted registry entry, which brings back the
+        same registry id, entity_id and user settings.
+        """
+        self._migrating = True
+        try:
+            candidates = {s.entity_id for s in self.hass.states.async_all()} | self.cfg.explicit_entities
+            legacy = {
+                topic: entity_id
+                for entity_id in candidates
+                if self.included(entity_id) and (topic := legacy_discovery_topic(self.cfg, entity_id))
+            }
+            found = await self._retained_configs(set(legacy))
+            migrated: list[str] = []
+            for topic, payload in sorted(found.items()):
+                if self._has_device(payload, legacy[topic]):
+                    await mqtt.async_publish(self.hass, topic, PAYLOAD_MIGRATE_DISCOVERY, QOS, True)
+                    migrated.append(topic)
+                else:
+                    await self._clear(topic)
+            if found:
+                _LOGGER.info(
+                    "Moving %d discovery configs from the 1.0 topics (%d migrated, %d re-created from the registry)",
+                    len(found),
+                    len(migrated),
+                    len(found) - len(migrated),
+                )
+                await self._pause(MIGRATION_PAUSE)
+            return migrated
+        finally:
+            self._migrating = False
+
+    def _has_device(self, legacy_payload: str, entity_id: str) -> bool:
+        """Whether the entity the other side created from this 1.0.x config has a device."""
+        try:
+            config = json.loads(legacy_payload)
+        except ValueError:
+            config = None
+        if isinstance(config, dict) and "migrate_discovery" not in config:
+            return "dev" in config
+        # A previous attempt was interrupted after sending migrate_discovery: go by this side's registry.
+        return self._registry_meta(entity_id).device is not None
+
+    async def _finish_discovery_migration(self, migrated: list[str]) -> None:
+        """Second half: the new configs are out, clear the old topics that were migrated and remember it."""
+        for topic in migrated:
+            await self._clear(topic)
+        await self._store.async_save({"discovery_topics": DISCOVERY_TOPICS_LAYOUT})
+        self._migration_pending = False
 
     async def unpublish(self, entity_id: str) -> None:
         """Clear every retained topic of one entity, discovery first.

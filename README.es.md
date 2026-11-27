@@ -174,6 +174,16 @@ por `casa_playa_`. Enciende una y se enciende la real. 🎉
 > [!NOTE]
 > MQTT Mirror se configura solo en YAML, y solo en el Home Assistant de 🟦 **origen**.
 
+> [!IMPORTANT]
+> **Si vienes de la 1.0.** Desde la 1.1 los topics de discovery llevan el prefijo de la casa
+> (`<disc>/<componente>/<unique_id_prefix>/<object_id>/config`, por ejemplo
+> `casa_playa_discovery/light/casa_playa/living/config`; `input_boolean`, `input_button` y `script` usan
+> `<dominio>_<object_id>`: `casa_playa_discovery/button/casa_playa/script_buenas_noches/config`), así dos casas u otra
+> integración nunca publican en el mismo topic. Al primer arranque después de actualizar, MQTT Mirror mueve los topics
+> de la 1.0 solo y una sola vez: en la otra casa las entidades conservan su `entity_id`, su registro, nombre, área y
+> dispositivo. Actualiza con el bridge conectado y el Home Assistant que recibe encendido. La configuración del bridge
+> no cambia. Detalles en [Upgrading from 1.0](README.md#upgrading-from-10) (inglés).
+
 ## 🔧 Configuración
 
 | Opción | Por defecto | Para qué sirve |
@@ -183,7 +193,7 @@ por `casa_playa_`. Enciende una y se enciende la real. 🎉
 | `include` / `exclude` | — | Qué entidades reflejar. Filtro estándar de Home Assistant: `domains`, `entities`, `entity_globs`. |
 | `extra_availability` | `[]` | Topics de los que dependen las entidades, por ejemplo el estado del bridge. Cada uno con `topic`, `payload_available` (por defecto `online`) y `payload_not_available` (por defecto `offline`). Tienen que estar todos disponibles. |
 | `discovery_prefix` | `<base_topic>_discovery` | Dónde se publica el discovery. El bridge lo cambia a `homeassistant/`. Usa `homeassistant` si las dos casas comparten un broker. |
-| `unique_id_prefix` | `base_topic` | Prefijo de los `unique_id` y de los identificadores de dispositivo. |
+| `unique_id_prefix` | `base_topic` | Prefijo de los `unique_id` y de los identificadores de dispositivo, y nivel de nodo de los topics de discovery (lo que no sea letra, número, `_` o `-` pasa a `_`). |
 | `publish_attributes` | `false` | Publica además cada atributo en su propio topic (como `mqtt_statestream`). |
 | `publish_timestamps` | `false` | Publica además `last_updated` y `last_changed`. |
 
@@ -256,7 +266,7 @@ agrega dos líneas al mismo bridge. En la casa A no cambia nada.
 
 ## 📚 Más información
 
-En el [README en inglés](README.md#-reference): los topics MQTT, las acciones, el bridge con TLS, por qué no usar
+En el [README en inglés](README.md#-reference): los topics MQTT, cómo se actualiza desde la 1.0, las acciones, el bridge con TLS, por qué no usar
 `homeassistant/status`, el problema de Tailscale con dispositivos etiquetados, la migración desde
 `mqtt_discoverystream` y cómo correr las pruebas.
 
