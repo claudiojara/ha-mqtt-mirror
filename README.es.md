@@ -25,20 +25,18 @@ entidades que elijas. La otra (la que 🟩 **recibe**) las ve como dispositivos 
 íconos y unidades. Si enciendes una luz reflejada, se enciende la luz real de la otra casa.
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph A["🟦 Casa A · origen"]
-    HAA["Home Assistant<br/>+ MQTT Mirror"]
-    MQA[("Mosquitto")]
+    direction LR
+    HAA["Home Assistant<br/>+ MQTT Mirror"] -- "estados" --> MQA[("Mosquitto")]
+    MQA -. "órdenes" .-> HAA
   end
   subgraph B["🟩 Casa B · recibe"]
-    MQB[("Mosquitto<br/>+ bridge")]
-    HAB["Home Assistant"]
+    direction LR
+    MQB[("Mosquitto<br/>+ bridge")] -- "entidades reflejadas" --> HAB["Home Assistant"]
+    HAB -. "órdenes" .-> MQB
   end
-  HAA -- "estados" --> MQA
-  MQA <== "bridge por una VPN" ==> MQB
-  MQB -- "entidades reflejadas" --> HAB
-  HAB -. "órdenes" .-> MQB
-  MQA -. "órdenes" .-> HAA
+  A <== "bridge por una VPN" ==> B
   classDef src fill:#dbeafe,stroke:#2563eb,color:#0f172a
   classDef dst fill:#dcfce7,stroke:#16a34a,color:#0f172a
   class HAA,MQA src
@@ -106,18 +104,18 @@ sequenceDiagram
 MQTT Mirror publica la configuración de discovery con su propio prefijo. El bridge cambia ese prefijo a `homeassistant/` en el broker que recibe, y ahí la integración MQTT crea la entidad con tu `entity_id_prefix`.
 
 ```mermaid
-flowchart LR
-  subgraph A["🟦 Casa A"]
-    direction TB
+flowchart TB
+  subgraph A["🟦 Casa A · origen"]
+    direction LR
     E["💡 light.living"] --> MM["MQTT Mirror"]
     MM -- "casa_playa_discovery/<br/>light/living/config" --> MQA[("Mosquitto")]
   end
-  subgraph B["🟩 Casa B"]
-    direction TB
+  subgraph B["🟩 Casa B · recibe"]
+    direction LR
     MQB[("Mosquitto")] -- "homeassistant/<br/>light/living/config" --> I["Integración MQTT"]
     I --> M["💡 light.casa_playa_living"]
   end
-  MQA -- "el bridge cambia<br/>el prefijo" --> MQB
+  A -- "el bridge cambia el prefijo" --> B
   classDef src fill:#dbeafe,stroke:#2563eb,color:#0f172a
   classDef dst fill:#dcfce7,stroke:#16a34a,color:#0f172a
   class E,MM,MQA src
@@ -162,7 +160,7 @@ la integración MQTT funcionando.
 
 ```mermaid
 flowchart LR
-  S1["1️⃣ Usuario del bridge<br/>Mosquitto A"] --> S2["2️⃣ MQTT Mirror<br/>Home Assistant A"] --> S3["3️⃣ Bridge<br/>Mosquitto B"] --> S4["4️⃣ Comprobar<br/>Home Assistant B"]
+  S1["1️⃣ Usuario del bridge"] --> S2["2️⃣ MQTT Mirror"] --> S3["3️⃣ Bridge"] --> S4["4️⃣ Comprobar"]
   classDef src fill:#dbeafe,stroke:#2563eb,color:#0f172a
   classDef dst fill:#dcfce7,stroke:#16a34a,color:#0f172a
   class S1,S2 src
