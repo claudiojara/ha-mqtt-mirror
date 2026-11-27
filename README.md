@@ -77,7 +77,8 @@ A mirror is available only while the bridge is connected **and** the source Home
 ## 🚀 Quick start
 
 The usual case: two **Home Assistant OS** installations, each with the official **Mosquitto broker** add-on and the
-MQTT integration already working.
+MQTT integration already working. These steps set up **one direction** (Home A shares, Home B sees and controls). To
+also share from Home B, add [Both directions](#-both-directions) afterwards.
 
 <p align="center"><img src="https://raw.githubusercontent.com/claudiojara/ha-mqtt-mirror/main/docs/diagrams/quick-start.en.png" width="784" alt="Quick start: 1 bridge user and 2 MQTT Mirror on Home A, 3 bridge and 4 check on Home B"></p>
 
@@ -247,6 +248,34 @@ changes on Home A.
 2. 🟩 On Home B, configure MQTT Mirror like on Home A, with `base_topic: city_flat`, `entity_id_prefix: city_flat_` and
    the same `extra_availability` topic (`bridge/beach_house/connected`, which now also exists on Home A's broker).
 3. Restart the Mosquitto add-on and Home Assistant on Home B. The entities appear on Home A.
+
+## ✅ Do and ❌ don't
+
+| | One direction | Both directions |
+|---|---|---|
+| MQTT Mirror installed on | the home that shares | both homes |
+| Bridge (on one of the brokers) | `<a>/#` both · discovery `in` | the same, plus `<b>/#` both · discovery `out` |
+| `notifications_local_only` | `true` | `false` (each home needs the link state) |
+| Who can control what | the other home controls what you share | each home controls what the other shares |
+
+**✅ Do**
+
+- Link the homes through a VPN (Tailscale, WireGuard) and give the bridge its own MQTT user.
+- Give each home its own `base_topic` and `entity_id_prefix`.
+- List exactly what you share under `include: entities`.
+- Add the bridge state topic to `extra_availability`, so a broken link shows mirrors as unavailable.
+- Call `mqtt_mirror.unpublish_all` **before** removing the bridge or uninstalling.
+
+**❌ Don't**
+
+- Don't open port 1883 (or 8883) to the internet.
+- Don't leave `include` and `exclude` empty: that mirrors every supported entity.
+- Don't bridge `zigbee2mqtt/#` or the whole `homeassistant/#`: each home keeps its own devices and discovery.
+- Don't mirror the mirrors (entities that already carry the other home's prefix): commands would cross the bridge twice.
+- Don't use `homeassistant/status` for availability unless the birth message is retained (see Reference).
+- Don't put comments at the end of a line in Mosquitto files.
+- Don't give an `input_button` and a `script` the same name: both become `button.<prefix><name>`.
+- With Tailscale, don't tag the device that opens the bridge if the other broker is shared from another tailnet.
 
 ## 🧹 Uninstall
 

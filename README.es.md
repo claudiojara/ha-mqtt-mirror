@@ -77,7 +77,8 @@ Solo mientras el bridge está conectado **y** el Home Assistant de origen está 
 ## 🚀 Inicio rápido
 
 El caso común: dos instalaciones de **Home Assistant OS**, cada una con el complemento oficial **Mosquitto broker** y
-la integración MQTT funcionando.
+la integración MQTT funcionando. Estos pasos arman **una dirección** (la casa A comparte; la casa B ve y controla). Para
+que la casa B también comparta, agrega después [En las dos direcciones](#-en-las-dos-direcciones).
 
 <p align="center"><img src="https://raw.githubusercontent.com/claudiojara/ha-mqtt-mirror/main/docs/diagrams/quick-start.es.png" width="784" alt="Inicio rápido: 1 usuario del bridge y 2 MQTT Mirror en la casa A, 3 bridge y 4 comprobar en la casa B"></p>
 
@@ -217,6 +218,34 @@ agrega dos líneas al mismo bridge. En la casa A no cambia nada.
    y el mismo topic en `extra_availability` (`bridge/casa_playa/connected`, que ahora también existe en el broker de
    la casa A).
 3. Reinicia el complemento Mosquitto y Home Assistant en la casa B. Las entidades aparecen en la casa A.
+
+## ✅ Qué hacer y ❌ qué no
+
+| | Una dirección | Las dos direcciones |
+|---|---|---|
+| MQTT Mirror instalado en | la casa que comparte | las dos casas |
+| Bridge (en uno de los brokers) | `<a>/#` both · discovery `in` | lo mismo, más `<b>/#` both · discovery `out` |
+| `notifications_local_only` | `true` | `false` (cada casa necesita saber el estado del enlace) |
+| Quién controla qué | la otra casa controla lo que compartes | cada casa controla lo que comparte la otra |
+
+**✅ Hacer**
+
+- Unir las casas por una VPN (Tailscale, WireGuard) y darle al bridge su propio usuario MQTT.
+- Darle a cada casa su propio `base_topic` y `entity_id_prefix`.
+- Nombrar exactamente lo que compartes en `include: entities`.
+- Poner el topic del estado del bridge en `extra_availability`, para que un enlace cortado deje las copias no disponibles.
+- Ejecutar `mqtt_mirror.unpublish_all` **antes** de quitar el bridge o desinstalar.
+
+**❌ No hacer**
+
+- No abrir el puerto 1883 (ni el 8883) a internet.
+- No dejar `include` y `exclude` vacíos: así se reflejan todas las entidades soportadas.
+- No pasar por el bridge `zigbee2mqtt/#` ni todo `homeassistant/#`: cada casa conserva sus dispositivos y su discovery.
+- No reflejar las copias (entidades que ya llevan el prefijo de la otra casa): las órdenes cruzarían el bridge dos veces.
+- No usar `homeassistant/status` como disponibilidad, salvo que el mensaje de nacimiento sea retenido (ver la referencia en inglés).
+- No poner comentarios al final de una línea en los archivos de Mosquitto.
+- No ponerle el mismo nombre a un `input_button` y a un `script`: los dos terminan como `button.<prefijo><nombre>`.
+- Con Tailscale, no etiquetar el dispositivo que abre el bridge si el otro broker está compartido desde otra tailnet.
 
 ## 🧹 Desinstalar
 

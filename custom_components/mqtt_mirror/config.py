@@ -9,7 +9,7 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.components import mqtt
-from homeassistant.const import CONF_INCLUDE
+from homeassistant.const import CONF_ENTITIES, CONF_INCLUDE
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.entityfilter import INCLUDE_EXCLUDE_BASE_FILTER_SCHEMA, convert_include_exclude_filter
 from homeassistant.helpers.typing import ConfigType
@@ -89,7 +89,7 @@ class MirrorConfig:
     publish_attributes: bool = False
     publish_timestamps: bool = False
     extra_availability: tuple[AvailabilityTopic, ...] = ()
-    explicit_includes: bool = False
+    explicit_entities: frozenset[str] = frozenset()  # listed one by one under include: entities
     entity_filter: Callable[[str], bool] = lambda _entity_id: True
 
     @classmethod
@@ -104,6 +104,6 @@ class MirrorConfig:
             publish_attributes=conf[OPT_PUBLISH_ATTRIBUTES],
             publish_timestamps=conf[OPT_PUBLISH_TIMESTAMPS],
             extra_availability=tuple(AvailabilityTopic(**item) for item in conf[OPT_EXTRA_AVAILABILITY]),
-            explicit_includes=bool(conf.get(CONF_INCLUDE)),
+            explicit_entities=frozenset((conf.get(CONF_INCLUDE) or {}).get(CONF_ENTITIES) or ()),
             entity_filter=convert_include_exclude_filter(conf),
         )

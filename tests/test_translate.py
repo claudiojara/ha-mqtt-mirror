@@ -22,6 +22,37 @@ from custom_components.mqtt_mirror.translate import build_state_messages, comman
             ("light", "turn_on", {"rgbww_color": [1, 2, 3, 4, 5]}),
         ),
         ("light.desk", "set", '{"state": "OFF", "transition": 2}', ("light", "turn_off", {"transition": 2})),
+        ("light.desk", "set", '{"state": "ON", "white": 180}', ("light", "turn_on", {"white": 180})),
+        (
+            "light.desk",
+            "set",
+            '{"state": "ON", "effect": "candle", "flash": "short"}',
+            ("light", "turn_on", {"effect": "candle", "flash": "short"}),
+        ),
+        (
+            "light.desk",
+            "set",
+            '{"state": "ON", "color": {"h": 240, "s": 100}}',
+            ("light", "turn_on", {"hs_color": [240.0, 100.0]}),
+        ),
+        (
+            "light.desk",
+            "set",
+            '{"state": "ON", "color": {"x": 0.3, "y": 0.4}}',
+            ("light", "turn_on", {"xy_color": [0.3, 0.4]}),
+        ),
+        (
+            "light.desk",
+            "set",
+            '{"state": "ON", "color": {"r": 255, "g": 0, "b": 0}}',
+            ("light", "turn_on", {"rgb_color": [255, 0, 0]}),
+        ),
+        (
+            "light.desk",
+            "set",
+            '{"state": "ON", "brightness": 50, "color_temp": 2700, "transition": 1}',
+            ("light", "turn_on", {"brightness": 50, "color_temp_kelvin": 2700, "transition": 1}),
+        ),
     ],
 )
 def test_command_to_service(entity_id, leaf, payload, expected):
@@ -75,3 +106,20 @@ def test_availability_of_never_used_buttons_and_scenes(entity_id, state, availab
     assert messages[-1] == ("availability", "online" if available else "offline")
     if available and entity_id.split(".")[0] in ("button", "input_button", "scene"):
         assert messages == [("availability", "online")]
+
+
+@pytest.mark.parametrize(
+    ("attributes", "expected"),
+    [
+        ({"color_mode": "hs", "hs_color": (240.0, 100.0), "brightness": 9}, {"color": {"h": 240.0, "s": 100.0}}),
+        ({"color_mode": "rgb", "rgb_color": (255, 0, 0)}, {"color": {"r": 255, "g": 0, "b": 0}}),
+        ({"color_mode": "white", "brightness": 200}, {"brightness": 200}),
+        ({"color_mode": "brightness", "brightness": 10, "effect": "fire"}, {"brightness": 10, "effect": "fire"}),
+    ],
+)
+def test_light_state_other_color_modes(attributes, expected):
+    payload = light_state_payload("on", attributes)
+    assert payload["state"] == "ON"
+    assert payload["color_mode"] == attributes["color_mode"]
+    for key, value in expected.items():
+        assert payload[key] == value

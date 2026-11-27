@@ -26,6 +26,7 @@ from homeassistant.components.light import (
     ATTR_RGBWW_COLOR,
     ATTR_SUPPORTED_COLOR_MODES,
     ATTR_TRANSITION,
+    ATTR_WHITE,
     ATTR_XY_COLOR,
     ColorMode,
     LightEntityFeature,
@@ -121,9 +122,13 @@ def build_discovery(entity_id: str, attributes: dict[str, Any], cfg: MirrorConfi
     component = DISCOVERY_COMPONENT.get(domain)
     if component is None:
         return None
-    if domain in ("sensor", "binary_sensor") and not cfg.explicit_includes and ATTR_DEVICE_CLASS not in attributes:
-        # A broad filter would otherwise flood the other side with every diagnostic sensor; sensors without a
-        # device class are mirrored only when they are listed explicitly under include.
+    if (
+        domain in ("sensor", "binary_sensor")
+        and entity_id not in cfg.explicit_entities
+        and ATTR_DEVICE_CLASS not in attributes
+    ):
+        # A broad filter (domains, globs) would otherwise flood the other side with every diagnostic sensor; sensors
+        # without a device class are mirrored only when they are listed one by one under include: entities.
         return None
 
     def topic(leaf: str) -> str:
@@ -385,6 +390,8 @@ def _light_command(entity_id: str, payload: str) -> ServiceCall:
         data[ATTR_BRIGHTNESS] = int(msg["brightness"])
     if "color_temp" in msg:  # the mirror's discovery sets color_temp_kelvin, so this is already kelvin
         data[ATTR_COLOR_TEMP_KELVIN] = int(msg["color_temp"])
+    if "white" in msg:  # white color mode: the value is the brightness in that mode
+        data[ATTR_WHITE] = int(msg["white"])
     for key, attr in (("effect", ATTR_EFFECT), ("flash", ATTR_FLASH)):
         if key in msg:
             data[attr] = msg[key]
