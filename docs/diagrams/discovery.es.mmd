@@ -1,0 +1,18 @@
+flowchart TB
+  subgraph A["🟦 Casa A · origen"]
+    direction LR
+    E["💡 light.living"] --> MM["MQTT Mirror"]
+    MM -- "casa_playa_discovery/<br/>light/living/config" --> MQA[("Mosquitto")]
+  end
+  subgraph B["🟩 Casa B · recibe"]
+    direction LR
+    MQB[("Mosquitto")] -- "homeassistant/<br/>light/living/config" --> I["Integración MQTT"]
+    I --> M["💡 light.casa_playa_living"]
+  end
+  A -- "el bridge cambia el prefijo" --> B
+  classDef src fill:#dbeafe,stroke:#2563eb,color:#0f172a
+  classDef dst fill:#dcfce7,stroke:#16a34a,color:#0f172a
+  class E,MM,MQA src
+  class MQB,I,M dst
+  style A fill:#f8fafc,stroke:#2563eb,color:#0f172a
+  style B fill:#f8fafc,stroke:#16a34a,color:#0f172a

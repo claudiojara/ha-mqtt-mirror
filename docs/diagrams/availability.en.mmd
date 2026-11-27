@@ -1,0 +1,17 @@
+stateDiagram-v2
+  direction LR
+  state "Available" as Available
+  state "Unavailable" as Unavailable
+  state "Removed" as Removed
+  [*] --> Available: source starts or reconnects to MQTT
+  Available --> Unavailable: bridge drops
+  Available --> Unavailable: source Home Assistant stops
+  Unavailable --> Available: bridge and source back
+  Available --> Removed: entity deleted or unpublish_all
+  Removed --> [*]
+  classDef ok fill:#dcfce7,stroke:#16a34a,color:#0f172a
+  classDef bad fill:#fee2e2,stroke:#dc2626,color:#0f172a
+  classDef gone fill:#f1f5f9,stroke:#64748b,color:#0f172a
+  class Available ok
+  class Unavailable bad
+  class Removed gone

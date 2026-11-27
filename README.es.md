@@ -24,26 +24,7 @@ Tienes **dos casas, cada una con su Home Assistant**. MQTT Mirror se instala en 
 entidades que elijas. La otra (la que 🟩 **recibe**) las ve como dispositivos normales, con el mismo nombre, colores,
 íconos y unidades. Si enciendes una luz reflejada, se enciende la luz real de la otra casa.
 
-```mermaid
-flowchart TB
-  subgraph A["🟦 Casa A · origen"]
-    direction LR
-    HAA["Home Assistant<br/>+ MQTT Mirror"] -- "estados" --> MQA[("Mosquitto")]
-    MQA -. "órdenes" .-> HAA
-  end
-  subgraph B["🟩 Casa B · recibe"]
-    direction LR
-    MQB[("Mosquitto<br/>+ bridge")] -- "entidades reflejadas" --> HAB["Home Assistant"]
-    HAB -. "órdenes" .-> MQB
-  end
-  A <== "bridge por una VPN" ==> B
-  classDef src fill:#dbeafe,stroke:#2563eb,color:#0f172a
-  classDef dst fill:#dcfce7,stroke:#16a34a,color:#0f172a
-  class HAA,MQA src
-  class HAB,MQB dst
-  style A fill:#f8fafc,stroke:#2563eb,color:#0f172a
-  style B fill:#f8fafc,stroke:#16a34a,color:#0f172a
-```
+<p align="center"><img src="https://raw.githubusercontent.com/claudiojara/ha-mqtt-mirror/main/docs/diagrams/overview.es.png" width="640" alt="La casa A corre MQTT Mirror y su Mosquitto; un bridge por VPN la une con el Mosquitto de la casa B, donde aparecen las entidades reflejadas; las órdenes vuelven por el mismo camino"></p>
 
 En la casa que recibe no se instala nada: solo unas líneas de configuración del bridge de Mosquitto. Usa la
 [integración MQTT](https://www.home-assistant.io/integrations/mqtt/) estándar que ya tienes.
@@ -73,56 +54,14 @@ En la casa que recibe no se instala nada: solo unas líneas de configuración de
 
 **Qué pasa al encender una luz reflejada, paso a paso:**
 
-```mermaid
-sequenceDiagram
-  autonumber
-  actor You as 🙋 Tú
-  participant HAB as 🟩 Home Assistant B
-  participant MQB as 🟩 Mosquitto B
-  participant MQA as 🟦 Mosquitto A
-  participant MM as 🟦 MQTT Mirror
-  participant L as 💡 Luz real
-  rect rgba(22, 163, 74, 0.10)
-    You->>HAB: enciende light.casa_playa_living
-    HAB->>MQB: casa_playa/light/living/set
-  end
-  MQB->>MQA: bridge
-  rect rgba(37, 99, 235, 0.10)
-    MQA->>MM: orden
-    MM->>MM: ¿es una entidad reflejada? ✅
-    MM->>L: light.turn_on
-    L-->>MM: cambió el estado: on
-    MM->>MQA: casa_playa/light/living/state
-  end
-  MQA->>MQB: bridge
-  MQB->>HAB: la copia muestra "on" 🎉
-```
+<p align="center"><img src="https://raw.githubusercontent.com/claudiojara/ha-mqtt-mirror/main/docs/diagrams/light-sequence.es.png" width="784" alt="Secuencia: enciendes la luz reflejada en la casa B, la orden cruza el bridge, MQTT Mirror revisa que esté compartida, enciende la luz real y el nuevo estado vuelve"></p>
 
 <details>
 <summary><b>Cómo aparecen las entidades (discovery)</b></summary>
 
 MQTT Mirror publica la configuración de discovery con su propio prefijo. El bridge cambia ese prefijo a `homeassistant/` en el broker que recibe, y ahí la integración MQTT crea la entidad con tu `entity_id_prefix`.
 
-```mermaid
-flowchart TB
-  subgraph A["🟦 Casa A · origen"]
-    direction LR
-    E["💡 light.living"] --> MM["MQTT Mirror"]
-    MM -- "casa_playa_discovery/<br/>light/living/config" --> MQA[("Mosquitto")]
-  end
-  subgraph B["🟩 Casa B · recibe"]
-    direction LR
-    MQB[("Mosquitto")] -- "homeassistant/<br/>light/living/config" --> I["Integración MQTT"]
-    I --> M["💡 light.casa_playa_living"]
-  end
-  A -- "el bridge cambia el prefijo" --> B
-  classDef src fill:#dbeafe,stroke:#2563eb,color:#0f172a
-  classDef dst fill:#dcfce7,stroke:#16a34a,color:#0f172a
-  class E,MM,MQA src
-  class MQB,I,M dst
-  style A fill:#f8fafc,stroke:#2563eb,color:#0f172a
-  style B fill:#f8fafc,stroke:#16a34a,color:#0f172a
-```
+<p align="center"><img src="https://raw.githubusercontent.com/claudiojara/ha-mqtt-mirror/main/docs/diagrams/discovery.es.png" width="784" alt="Discovery: MQTT Mirror publica la configuración con su propio prefijo, el bridge lo cambia a homeassistant/ y la integración MQTT crea la entidad con prefijo"></p>
 
 </details>
 
@@ -131,25 +70,7 @@ flowchart TB
 
 Solo mientras el bridge está conectado **y** el Home Assistant de origen está encendido, así nunca actúas sobre un estado viejo.
 
-```mermaid
-stateDiagram-v2
-  direction LR
-  state "Disponible" as Available
-  state "No disponible" as Unavailable
-  state "Eliminada" as Removed
-  [*] --> Available: el origen arranca o se reconecta a MQTT
-  Available --> Unavailable: se cae el bridge
-  Available --> Unavailable: se apaga el Home Assistant de origen
-  Unavailable --> Available: vuelven el bridge y el origen
-  Available --> Removed: entidad borrada o unpublish_all
-  Removed --> [*]
-  classDef ok fill:#dcfce7,stroke:#16a34a,color:#0f172a
-  classDef bad fill:#fee2e2,stroke:#dc2626,color:#0f172a
-  classDef gone fill:#f1f5f9,stroke:#64748b,color:#0f172a
-  class Available ok
-  class Unavailable bad
-  class Removed gone
-```
+<p align="center"><img src="https://raw.githubusercontent.com/claudiojara/ha-mqtt-mirror/main/docs/diagrams/availability.es.png" width="784" alt="Estados: disponible al arrancar o reconectar; no disponible si se cae el bridge o se apaga el origen; eliminada al borrar la entidad o con unpublish_all"></p>
 
 </details>
 
@@ -158,14 +79,7 @@ stateDiagram-v2
 El caso común: dos instalaciones de **Home Assistant OS**, cada una con el complemento oficial **Mosquitto broker** y
 la integración MQTT funcionando.
 
-```mermaid
-flowchart LR
-  S1["1️⃣ Usuario del bridge"] --> S2["2️⃣ MQTT Mirror"] --> S3["3️⃣ Bridge"] --> S4["4️⃣ Comprobar"]
-  classDef src fill:#dbeafe,stroke:#2563eb,color:#0f172a
-  classDef dst fill:#dcfce7,stroke:#16a34a,color:#0f172a
-  class S1,S2 src
-  class S3,S4 dst
-```
+<p align="center"><img src="https://raw.githubusercontent.com/claudiojara/ha-mqtt-mirror/main/docs/diagrams/quick-start.es.png" width="784" alt="Inicio rápido: 1 usuario del bridge y 2 MQTT Mirror en la casa A, 3 bridge y 4 comprobar en la casa B"></p>
 
 > [!IMPORTANT]
 > El Home Assistant que recibe tiene que llegar al broker de origen por el puerto 1883. Une las dos casas con una VPN,

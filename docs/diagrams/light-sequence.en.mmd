@@ -1,0 +1,22 @@
+sequenceDiagram
+  autonumber
+  actor You as 🙋 You
+  participant HAB as 🟩 Home Assistant B
+  participant MQB as 🟩 Mosquitto B
+  participant MQA as 🟦 Mosquitto A
+  participant MM as 🟦 MQTT Mirror
+  participant L as 💡 Real light
+  rect rgba(22, 163, 74, 0.10)
+    You->>HAB: turn on light.beach_house_living_room
+    HAB->>MQB: beach_house/light/living_room/set
+  end
+  MQB->>MQA: bridge
+  rect rgba(37, 99, 235, 0.10)
+    MQA->>MM: command
+    MM->>MM: is it a mirrored entity? ✅
+    MM->>L: light.turn_on
+    L-->>MM: state changed: on
+    MM->>MQA: beach_house/light/living_room/state
+  end
+  MQA->>MQB: bridge
+  MQB->>HAB: the mirror shows "on" 🎉

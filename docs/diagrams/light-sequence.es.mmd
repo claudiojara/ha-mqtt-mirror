@@ -1,0 +1,22 @@
+sequenceDiagram
+  autonumber
+  actor You as 🙋 Tú
+  participant HAB as 🟩 Home Assistant B
+  participant MQB as 🟩 Mosquitto B
+  participant MQA as 🟦 Mosquitto A
+  participant MM as 🟦 MQTT Mirror
+  participant L as 💡 Luz real
+  rect rgba(22, 163, 74, 0.10)
+    You->>HAB: enciende light.casa_playa_living
+    HAB->>MQB: casa_playa/light/living/set
+  end
+  MQB->>MQA: bridge
+  rect rgba(37, 99, 235, 0.10)
+    MQA->>MM: orden
+    MM->>MM: ¿es una entidad reflejada? ✅
+    MM->>L: light.turn_on
+    L-->>MM: cambió el estado: on
+    MM->>MQA: casa_playa/light/living/state
+  end
+  MQA->>MQB: bridge
+  MQB->>HAB: la copia muestra "on" 🎉

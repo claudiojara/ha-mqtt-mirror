@@ -24,26 +24,7 @@ You have **two homes, each with its own Home Assistant**. MQTT Mirror runs on on
 publishes the entities you pick. The other one (the 🟩 **receiving** side) sees them as normal devices: same names,
 colors, icons and units. Turn on a mirrored light, and the real light in the other home turns on.
 
-```mermaid
-flowchart TB
-  subgraph A["🟦 Home A · source"]
-    direction LR
-    HAA["Home Assistant<br/>+ MQTT Mirror"] -- "states" --> MQA[("Mosquitto")]
-    MQA -. "commands" .-> HAA
-  end
-  subgraph B["🟩 Home B · receiving"]
-    direction LR
-    MQB[("Mosquitto<br/>+ bridge")] -- "mirrored entities" --> HAB["Home Assistant"]
-    HAB -. "commands" .-> MQB
-  end
-  A <== "bridge over a VPN" ==> B
-  classDef src fill:#dbeafe,stroke:#2563eb,color:#0f172a
-  classDef dst fill:#dcfce7,stroke:#16a34a,color:#0f172a
-  class HAA,MQA src
-  class HAB,MQB dst
-  style A fill:#f8fafc,stroke:#2563eb,color:#0f172a
-  style B fill:#f8fafc,stroke:#16a34a,color:#0f172a
-```
+<p align="center"><img src="https://raw.githubusercontent.com/claudiojara/ha-mqtt-mirror/main/docs/diagrams/overview.en.png" width="611" alt="Home A runs MQTT Mirror and its Mosquitto; a bridge over a VPN links it to Home B's Mosquitto, where the mirrored entities appear in Home Assistant; commands travel back the same way"></p>
 
 Nothing is installed on the receiving side except a few lines of Mosquitto bridge config: it uses the standard
 [MQTT integration](https://www.home-assistant.io/integrations/mqtt/) you already have.
@@ -73,56 +54,14 @@ Nothing is installed on the receiving side except a few lines of Mosquitto bridg
 
 **Turning on a mirrored light, step by step:**
 
-```mermaid
-sequenceDiagram
-  autonumber
-  actor You as 🙋 You
-  participant HAB as 🟩 Home Assistant B
-  participant MQB as 🟩 Mosquitto B
-  participant MQA as 🟦 Mosquitto A
-  participant MM as 🟦 MQTT Mirror
-  participant L as 💡 Real light
-  rect rgba(22, 163, 74, 0.10)
-    You->>HAB: turn on light.beach_house_living_room
-    HAB->>MQB: beach_house/light/living_room/set
-  end
-  MQB->>MQA: bridge
-  rect rgba(37, 99, 235, 0.10)
-    MQA->>MM: command
-    MM->>MM: is it a mirrored entity? ✅
-    MM->>L: light.turn_on
-    L-->>MM: state changed: on
-    MM->>MQA: beach_house/light/living_room/state
-  end
-  MQA->>MQB: bridge
-  MQB->>HAB: the mirror shows "on" 🎉
-```
+<p align="center"><img src="https://raw.githubusercontent.com/claudiojara/ha-mqtt-mirror/main/docs/diagrams/light-sequence.en.png" width="784" alt="Sequence: you turn on the mirrored light in Home B, the command crosses the bridge, MQTT Mirror checks the entity is mirrored, turns on the real light, and the new state travels back"></p>
 
 <details>
 <summary><b>How the mirrors appear (discovery)</b></summary>
 
 MQTT Mirror publishes a discovery config under its own prefix. The bridge renames that prefix to `homeassistant/` on the receiving broker, and the MQTT integration there creates the entity with your `entity_id_prefix`.
 
-```mermaid
-flowchart TB
-  subgraph A["🟦 Home A · source"]
-    direction LR
-    E["💡 light.living_room"] --> MM["MQTT Mirror"]
-    MM -- "beach_house_discovery/<br/>light/living_room/config" --> MQA[("Mosquitto")]
-  end
-  subgraph B["🟩 Home B · receiving"]
-    direction LR
-    MQB[("Mosquitto")] -- "homeassistant/<br/>light/living_room/config" --> I["MQTT integration"]
-    I --> M["💡 light.beach_house_living_room"]
-  end
-  A -- "the bridge renames the prefix" --> B
-  classDef src fill:#dbeafe,stroke:#2563eb,color:#0f172a
-  classDef dst fill:#dcfce7,stroke:#16a34a,color:#0f172a
-  class E,MM,MQA src
-  class MQB,I,M dst
-  style A fill:#f8fafc,stroke:#2563eb,color:#0f172a
-  style B fill:#f8fafc,stroke:#16a34a,color:#0f172a
-```
+<p align="center"><img src="https://raw.githubusercontent.com/claudiojara/ha-mqtt-mirror/main/docs/diagrams/discovery.en.png" width="784" alt="Discovery: MQTT Mirror publishes the config under its own prefix, the bridge renames it to homeassistant/, and the MQTT integration creates the prefixed entity"></p>
 
 </details>
 
@@ -131,25 +70,7 @@ flowchart TB
 
 A mirror is available only while the bridge is connected **and** the source Home Assistant is running, so you never act on a stale state.
 
-```mermaid
-stateDiagram-v2
-  direction LR
-  state "Available" as Available
-  state "Unavailable" as Unavailable
-  state "Removed" as Removed
-  [*] --> Available: source starts or reconnects to MQTT
-  Available --> Unavailable: bridge drops
-  Available --> Unavailable: source Home Assistant stops
-  Unavailable --> Available: bridge and source back
-  Available --> Removed: entity deleted or unpublish_all
-  Removed --> [*]
-  classDef ok fill:#dcfce7,stroke:#16a34a,color:#0f172a
-  classDef bad fill:#fee2e2,stroke:#dc2626,color:#0f172a
-  classDef gone fill:#f1f5f9,stroke:#64748b,color:#0f172a
-  class Available ok
-  class Unavailable bad
-  class Removed gone
-```
+<p align="center"><img src="https://raw.githubusercontent.com/claudiojara/ha-mqtt-mirror/main/docs/diagrams/availability.en.png" width="784" alt="States: available after startup or reconnect; unavailable if the bridge drops or the source stops; removed when the entity is deleted or unpublish_all runs"></p>
 
 </details>
 
@@ -158,14 +79,7 @@ stateDiagram-v2
 The usual case: two **Home Assistant OS** installations, each with the official **Mosquitto broker** add-on and the
 MQTT integration already working.
 
-```mermaid
-flowchart LR
-  S1["1️⃣ Bridge user"] --> S2["2️⃣ MQTT Mirror"] --> S3["3️⃣ Bridge"] --> S4["4️⃣ Check"]
-  classDef src fill:#dbeafe,stroke:#2563eb,color:#0f172a
-  classDef dst fill:#dcfce7,stroke:#16a34a,color:#0f172a
-  class S1,S2 src
-  class S3,S4 dst
-```
+<p align="center"><img src="https://raw.githubusercontent.com/claudiojara/ha-mqtt-mirror/main/docs/diagrams/quick-start.en.png" width="784" alt="Quick start: 1 bridge user and 2 MQTT Mirror on Home A, 3 bridge and 4 check on Home B"></p>
 
 > [!IMPORTANT]
 > The receiving Home Assistant must reach the source broker on port 1883. Connect the two homes with a VPN such as
@@ -420,6 +334,9 @@ uv pip install --python .venv/bin/python -r requirements_test.txt
 uvx ruff@0.8.4 check --line-length 120 --select E,F,W,B custom_components tests
 uvx ruff@0.8.4 format --line-length 120 custom_components tests
 ```
+
+The diagrams are PNGs, because the GitHub mobile app and the HACS viewer do not render Mermaid. Their Mermaid
+sources are in `docs/diagrams/*.mmd`: edit one and run `python3 scripts/diagrams.py` to render it again.
 
 </details>
 

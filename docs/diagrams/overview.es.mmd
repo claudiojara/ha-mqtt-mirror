@@ -1,0 +1,18 @@
+flowchart TB
+  subgraph A["🟦 Casa A · origen"]
+    direction LR
+    HAA["Home Assistant<br/>+ MQTT Mirror"] -- "estados" --> MQA[("Mosquitto")]
+    MQA -. "órdenes" .-> HAA
+  end
+  subgraph B["🟩 Casa B · recibe"]
+    direction LR
+    MQB[("Mosquitto<br/>+ bridge")] -- "entidades reflejadas" --> HAB["Home Assistant"]
+    HAB -. "órdenes" .-> MQB
+  end
+  A <== "bridge por una VPN" ==> B
+  classDef src fill:#dbeafe,stroke:#2563eb,color:#0f172a
+  classDef dst fill:#dcfce7,stroke:#16a34a,color:#0f172a
+  class HAA,MQA src
+  class HAB,MQB dst
+  style A fill:#f8fafc,stroke:#2563eb,color:#0f172a
+  style B fill:#f8fafc,stroke:#16a34a,color:#0f172a

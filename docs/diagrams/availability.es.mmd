@@ -1,0 +1,17 @@
+stateDiagram-v2
+  direction LR
+  state "Disponible" as Available
+  state "No disponible" as Unavailable
+  state "Eliminada" as Removed
+  [*] --> Available: el origen arranca o se reconecta a MQTT
+  Available --> Unavailable: se cae el bridge
+  Available --> Unavailable: se apaga el Home Assistant de origen
+  Unavailable --> Available: vuelven el bridge y el origen
+  Available --> Removed: entidad borrada o unpublish_all
+  Removed --> [*]
+  classDef ok fill:#dcfce7,stroke:#16a34a,color:#0f172a
+  classDef bad fill:#fee2e2,stroke:#dc2626,color:#0f172a
+  classDef gone fill:#f1f5f9,stroke:#64748b,color:#0f172a
+  class Available ok
+  class Unavailable bad
+  class Removed gone

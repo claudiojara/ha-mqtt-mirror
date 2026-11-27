@@ -1,0 +1,5 @@
+{
+  "flowchart": { "diagramPadding": 24 },
+  "sequence": { "diagramMarginX": 32, "diagramMarginY": 16 },
+  "state": { "padding": 16 }
+}
