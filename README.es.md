@@ -257,6 +257,44 @@ agrega dos líneas al mismo bridge. En la casa A no cambia nada.
 - No ponerle el mismo nombre a un `input_button` y a un `script`: los dos terminan como `button.<prefijo><nombre>`.
 - Con Tailscale, no etiquetar el dispositivo que abre el bridge si el otro broker está compartido desde otra tailnet.
 
+## 🔐 Seguridad
+
+El bridge entra en el broker de **origen** (🟦 casa A) con `bridge_user`. Quien tenga esa contraseña también puede
+usarla fuera del bridge, así que conviene saber a qué llega:
+
+- **Sin ACL, `bridge_user` puede leer y publicar en cualquier topic** del broker de origen, no solo en los del
+  espejo: `zigbee2mqtt/#`, el resto de `homeassistant/#`, todo. El filtro de MQTT Mirror (solo obedece órdenes para
+  las entidades que refleja) no sirve ahí, porque esos mensajes no pasan por él. Comparte la contraseña solo con una
+  casa de confianza.
+- **El complemento oficial de Mosquitto 7.x hoy no aplica las ACL**: el `acl_file` se carga pero nunca niega nada
+  ([home-assistant/app-mosquitto#5](https://github.com/home-assistant/app-mosquitto/issues/5); hay un arreglo
+  pendiente en el [#6](https://github.com/home-assistant/app-mosquitto/pull/6)). Con ese complemento todavía no se
+  puede limitar a `bridge_user`.
+- **Mientras tanto**, no abras el 1883 a internet, une las casas por una VPN y usa sus reglas de acceso (por
+  ejemplo, las [ACL de Tailscale](https://tailscale.com/kb/1018/acls)) para que solo el dispositivo que abre el
+  bridge llegue al 1883 del broker de origen. Eso limita quién se conecta, no lo que puede hacer la contraseña.
+
+Donde las ACL sí funcionan (Mosquitto fuera del complemento, o el complemento cuando salga el arreglo), esto es
+todo lo que necesita el bridge en el broker de origen. Se comprobó con Mosquitto 2.1 y el bridge de este README:
+todo lo del [inicio rápido](#-inicio-rápido) y de [las dos direcciones](#-en-las-dos-direcciones) sigue
+funcionando, y `zigbee2mqtt/#`, `homeassistant/status` y el discovery de otras casas quedan denegados.
+
+```conf
+user bridge_user
+# una dirección: estados, órdenes y discovery de la casa A
+topic readwrite beach_house/#
+topic read beach_house_discovery/#
+# solo en las dos direcciones: estados, órdenes y discovery de la casa B, y el estado del bridge
+topic readwrite city_flat/#
+topic write homeassistant/+/city_flat/#
+topic write bridge/beach_house/connected
+```
+
+> [!IMPORTANT]
+> Con un `acl_file` activo, **todo usuario sin reglas queda sin acceso**. Añade también reglas para los usuarios
+> propios de la casa A (Home Assistant, Zigbee2MQTT…), o se quedan fuera. El `city_flat` de
+> `homeassistant/+/city_flat/#` es el `unique_id_prefix` de la casa B, que por defecto es su `base_topic`.
+
 ## 🧹 Desinstalar
 
 1. 🟦 Con el bridge todavía conectado, ejecuta la acción `mqtt_mirror.unpublish_all` en el origen. Las entidades

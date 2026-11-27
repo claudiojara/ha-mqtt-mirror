@@ -285,6 +285,43 @@ changes on Home A.
 - Don't give an `input_button` and a `script` the same name: both become `button.<prefix><name>`.
 - With Tailscale, don't tag the device that opens the bridge if the other broker is shared from another tailnet.
 
+## 🔐 Security
+
+The bridge logs in to the **source** broker (🟦 Home A) with `bridge_user`. Whoever has that password can use it
+outside the bridge too, so know what it can reach:
+
+- **Without an ACL, `bridge_user` can read and publish any topic** on the source broker, not only the mirror's:
+  `zigbee2mqtt/#`, the rest of `homeassistant/#`, everything. MQTT Mirror's own check (it only obeys commands for
+  the entities it mirrors) does not help there, because those messages never go through it. Only share the
+  password with a home you trust.
+- **The official Mosquitto add-on 7.x does not enforce ACLs today**: an `acl_file` loads but never denies anything
+  ([home-assistant/app-mosquitto#5](https://github.com/home-assistant/app-mosquitto/issues/5); a fix is open in
+  [#6](https://github.com/home-assistant/app-mosquitto/pull/6)). With that add-on you can't narrow `bridge_user` yet.
+- **Until then**, keep port 1883 off the internet, link the homes over a VPN, and use the VPN's access rules
+  (for example [Tailscale ACLs](https://tailscale.com/kb/1018/acls)) so that only the device that opens the bridge
+  can reach the source broker on 1883. That limits who can connect, not what the password can do.
+
+Where ACLs do work (Mosquitto outside the add-on, or the add-on once the fix ships), this is all the bridge needs
+on the source broker. It was checked against Mosquitto 2.1 with the bridge from this README: everything in
+[Quick start](#-quick-start) and [Both directions](#-both-directions) keeps working, while `zigbee2mqtt/#`,
+`homeassistant/status` and other homes' discovery are denied.
+
+```conf
+user bridge_user
+# one direction: Home A's states and commands, and its discovery
+topic readwrite beach_house/#
+topic read beach_house_discovery/#
+# both directions only: Home B's states and commands, its discovery and the bridge state
+topic readwrite city_flat/#
+topic write homeassistant/+/city_flat/#
+topic write bridge/beach_house/connected
+```
+
+> [!IMPORTANT]
+> Once an `acl_file` is active, **any user without rules is denied everything**. Add rules for Home A's own users
+> too (Home Assistant, Zigbee2MQTT…), or they lose access. The `city_flat` in `homeassistant/+/city_flat/#` is
+> Home B's `unique_id_prefix`, which defaults to its `base_topic`.
+
 ## 🧹 Uninstall
 
 1. 🟦 With the bridge still connected, call the action `mqtt_mirror.unpublish_all` on the source. The mirrors
