@@ -190,6 +190,10 @@ Go to *Settings → Devices & services → MQTT*. The mirrored devices are there
 > Sensors and binary sensors **without a device class** are only mirrored when listed one by one under
 > `include: entities`, so a broad filter does not flood the other side with diagnostic sensors.
 
+> [!WARNING]
+> If `include` and `exclude` are both empty, **every supported entity is mirrored**. Always list what you want to
+> share.
+
 <details>
 <summary><b>Full example</b></summary>
 
@@ -220,6 +224,29 @@ mqtt_mirror:
 ```
 
 </details>
+
+## 🔁 Both directions
+
+Commands already travel both ways: from Home B you control what Home A shares. To **also share entities from Home B
+to Home A**, install MQTT Mirror on Home B too, with its own `base_topic`, and add two lines to the same bridge. Nothing
+changes on Home A.
+
+<p align="center"><img src="https://raw.githubusercontent.com/claudiojara/ha-mqtt-mirror/main/docs/diagrams/both-directions.en.png" width="553" alt="Both directions: Home A and Home B each run MQTT Mirror with their own base_topic, linked by one bridge that works both ways"></p>
+
+1. 🟩 On Home B, add to the bridge file (it already runs there):
+
+   ```conf
+   # Home B's entities, shared with Home A
+   topic city_flat/# both 1
+   # discovery: local city_flat_discovery/... -> remote homeassistant/...
+   topic # out 1 city_flat_discovery/ homeassistant/
+   ```
+
+   and change `notifications_local_only` to `false`. The bridge then also publishes its state on Home A's broker,
+   with `0` as its last will, so Home A knows when the link drops.
+2. 🟩 On Home B, configure MQTT Mirror like on Home A, with `base_topic: city_flat`, `entity_id_prefix: city_flat_` and
+   the same `extra_availability` topic (`bridge/beach_house/connected`, which now also exists on Home A's broker).
+3. Restart the Mosquitto add-on and Home Assistant on Home B. The entities appear on Home A.
 
 ## 🧹 Uninstall
 

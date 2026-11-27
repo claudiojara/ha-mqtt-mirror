@@ -250,9 +250,12 @@ def _naming(entity_id: str, attributes: dict, cfg: MirrorConfig, meta: EntityMet
 
 def build_state_messages(entity_id: str, state: str, attributes: dict[str, Any]) -> list[tuple[str, str]]:
     """(topic leaf, payload) pairs to publish for one state, availability always last."""
-    if not is_available(state):
-        return [(LEAF_AVAILABILITY, PAYLOAD_OFFLINE)]
     component = DISCOVERY_COMPONENT.get(split_entity_id(entity_id)[0])
+    # A button or scene that was never pressed/activated has the state "unknown" (its state is the time of the last
+    # use), but it can be used: only "unavailable" makes it unavailable on the other side.
+    never_used = component in _STATELESS and state == STATE_UNKNOWN
+    if not is_available(state) and not never_used:
+        return [(LEAF_AVAILABILITY, PAYLOAD_OFFLINE)]
     out: list[tuple[str, str]] = []
     if component == "light":
         out.append((LEAF_STATE, dumps(light_state_payload(state, attributes))))

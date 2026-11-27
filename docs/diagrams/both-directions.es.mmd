@@ -1,0 +1,16 @@
+flowchart TB
+  subgraph A["🟦 Casa A"]
+    direction LR
+    MA["MQTT Mirror<br/>base_topic: casa_playa"] --> BA[("Mosquitto")]
+  end
+  subgraph B["🟩 Casa B"]
+    direction LR
+    BB[("Mosquitto<br/>+ bridge")] --> MB["MQTT Mirror<br/>base_topic: depto"]
+  end
+  A <== "un bridge, las dos direcciones" ==> B
+  classDef src fill:#dbeafe,stroke:#2563eb,color:#0f172a
+  classDef dst fill:#dcfce7,stroke:#16a34a,color:#0f172a
+  class MA,BA src
+  class BB,MB dst
+  style A fill:#f8fafc,stroke:#2563eb,color:#0f172a
+  style B fill:#f8fafc,stroke:#16a34a,color:#0f172a

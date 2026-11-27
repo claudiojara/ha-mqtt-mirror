@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.mqtt_mirror.translate import command_to_service, light_state_payload
+from custom_components.mqtt_mirror.translate import build_state_messages, command_to_service, light_state_payload
 
 
 @pytest.mark.parametrize(
@@ -56,3 +56,22 @@ def test_light_state_rgbww_and_kelvin():
     ct = light_state_payload("on", {"color_mode": "color_temp", "color_temp_kelvin": 2700})
     assert ct == {"state": "ON", "color_temp": 2700, "color_mode": "color_temp"}
     assert light_state_payload("off", {"brightness": 10}) == {"state": "OFF"}
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "state", "available"),
+    [
+        ("button.doorbell", "unknown", True),  # never pressed: still usable
+        ("input_button.reset", "unknown", True),
+        ("scene.evening", "unknown", True),  # never activated: still usable
+        ("button.doorbell", "unavailable", False),
+        ("scene.evening", "unavailable", False),
+        ("sensor.outdoor", "unknown", False),
+        ("switch.pump", "unknown", False),
+    ],
+)
+def test_availability_of_never_used_buttons_and_scenes(entity_id, state, available):
+    messages = build_state_messages(entity_id, state, {})
+    assert messages[-1] == ("availability", "online" if available else "offline")
+    if available and entity_id.split(".")[0] in ("button", "input_button", "scene"):
+        assert messages == [("availability", "online")]

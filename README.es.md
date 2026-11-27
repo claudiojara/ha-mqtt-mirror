@@ -190,6 +190,34 @@ por `casa_playa_`. Enciende una y se enciende la real. 🎉
 > Los sensores y sensores binarios **sin clase de dispositivo** solo se reflejan si los nombras uno por uno en
 > `include: entities`, para que un filtro amplio no llene la otra casa de sensores de diagnóstico.
 
+> [!WARNING]
+> Si `include` y `exclude` quedan vacíos, **se reflejan todas las entidades soportadas**. Nombra siempre lo que
+> quieres compartir.
+
+## 🔁 En las dos direcciones
+
+Las órdenes ya van en las dos direcciones: desde la casa B controlas lo que comparte la casa A. Para que la casa B
+**también comparta entidades con la casa A**, instala MQTT Mirror también en la casa B, con su propio `base_topic`, y
+agrega dos líneas al mismo bridge. En la casa A no cambia nada.
+
+<p align="center"><img src="https://raw.githubusercontent.com/claudiojara/ha-mqtt-mirror/main/docs/diagrams/both-directions.es.png" width="537" alt="Las dos direcciones: la casa A y la casa B corren MQTT Mirror cada una con su base_topic, unidas por un solo bridge que funciona en los dos sentidos"></p>
+
+1. 🟩 En la casa B, agrega al archivo del bridge (el bridge ya corre ahí):
+
+   ```conf
+   # entidades de la casa B, compartidas con la casa A
+   topic depto/# both 1
+   # discovery: local depto_discovery/... -> remoto homeassistant/...
+   topic # out 1 depto_discovery/ homeassistant/
+   ```
+
+   y cambia `notifications_local_only` a `false`. Así el bridge publica su estado también en el broker de la casa A,
+   con `0` como último deseo, y la casa A sabe cuándo se corta el enlace.
+2. 🟩 En la casa B, configura MQTT Mirror igual que en la casa A, con `base_topic: depto`, `entity_id_prefix: depto_`
+   y el mismo topic en `extra_availability` (`bridge/casa_playa/connected`, que ahora también existe en el broker de
+   la casa A).
+3. Reinicia el complemento Mosquitto y Home Assistant en la casa B. Las entidades aparecen en la casa A.
+
 ## 🧹 Desinstalar
 
 1. 🟦 Con el bridge todavía conectado, ejecuta la acción `mqtt_mirror.unpublish_all` en el origen. Las entidades

@@ -316,6 +316,17 @@ async def test_f10_scene_activates_on_source(setup):
     assert source_calls(calls, "scene", "turn_on", "scene.evening")
 
 
+async def test_never_activated_scene_is_available_and_works(setup):
+    hass, bridge, calls = setup
+    hass.states.async_set("scene.evening", "unknown", {"friendly_name": "Evening"})
+    await hass.async_block_till_done()
+    await bridge.deliver()
+    assert hass.states.get("scene.remote_evening").state != STATE_UNAVAILABLE
+    await hass.services.async_call("scene", "turn_on", {"entity_id": "scene.remote_evening"}, blocking=True)
+    await bridge.deliver()
+    assert source_calls(calls, "scene", "turn_on", "scene.evening")
+
+
 async def test_f6_cover_position_and_commands(setup):
     hass, bridge, calls = setup
     st = hass.states.get("cover.remote_curtain")
